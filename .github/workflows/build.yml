@@ -1,0 +1,41 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar proyecto (suelto o dentro de un .zip)
+        run: |
+          if ! find . -name settings.gradle.kts -not -path "./.git/*" | grep -q .; then
+            ZIP=$(ls *.zip | head -n1)
+            echo "Descomprimiendo $ZIP"
+            unzip -q -o "$ZIP" -d _src
+          fi
+          SETTINGS=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n1)
+          echo "ANDROID_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Compilar
+        run: |
+          cd "$ANDROID_DIR"
+          gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CupLink-apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
