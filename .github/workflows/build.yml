@@ -8,6 +8,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -39,3 +41,10 @@ jobs:
         with:
           name: CupLink-apk
           path: "**/app/build/outputs/apk/debug/*.apk"
+
+      - name: Publicar APK como Lanzamiento
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: CupLink APK ${{ github.run_number }}
+          files: "**/app/build/outputs/apk/debug/*.apk" 
