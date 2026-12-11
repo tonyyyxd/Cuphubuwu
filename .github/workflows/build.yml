@@ -1,24 +1,50 @@
-name: APK
+name: Compilar APK
+
 on:
   push:
+    branches: [main, master]
   workflow_dispatch:
-permissions:
-  contents: write
+
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Preparar proyecto (suelto o dentro del .zip más nuevo)
+        run: |
+          if ! find . -name settings.gradle.kts -not -path "./.git/*" | grep -q .; then
+            ZIP=$(ls *.zip | sort -V | tail -n1)
+            echo "Descomprimiendo $ZIP"
+            unzip -q -o "$ZIP" -d _src
+          fi
+          SETTINGS=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n1)
+          echo "ANDROID_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
-      - run: unzip -q CupLink-v2.zip
-      - run: gradle -p CupLink-android assembleDebug
-      - run: cp CupLink-android/app/build/outputs/apk/debug/app-debug.apk CupLink.apk
-      - run: gh release create "v2-${{ github.run_number }}" CupLink.apk --title "CupLink V2 ${{ github.run_number }}" --notes "APK"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          gradle-version: 8.7
+
+      - name: Compilar
+        run: |
+          cd "$ANDROID_DIR"
+          gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CupLink-apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
+
+      - name: Publicar APK como Lanzamiento
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: CupLink APK ${{ github.run_number }}
+          files: "**/app/build/outputs/apk/debug/*.apk"
